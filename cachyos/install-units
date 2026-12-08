@@ -12,6 +12,19 @@
 # undo that. Fatal exits (device missing, udev rule absent) are non-zero and
 # get retried, so the LEDs come up on their own once the rule lands.
 #
+# Bound to graphical-session.target, not default.target, and with no start
+# limit. The udev rule grants the hidraw nodes through `uaccess`, an ACL
+# logind puts on the node only while the user's seat session is active. With
+# lingering on, the user manager — and default.target — comes up at boot,
+# before anyone has logged in, so the daemons met root-only nodes; twenty
+# retries ten seconds apart ran out in about three minutes and systemd gave
+# up for good, leaving the applet showing "No lighting controller answered"
+# on a machine whose rule was installed and correct. The graphical session
+# is the first moment the ACL exists, and PartOf stops the daemons when it
+# ends and the ACL goes away again. The limit is off because every remaining
+# fatal exit (cable out, rule not yet installed) is one that waiting fixes;
+# a retry every ten seconds costs nothing, giving up costs the lights.
+#
 # Usage: cachyos/install-units [--uninstall] [--no-display]
 set -euo pipefail
 
@@ -28,6 +41,10 @@ if [[ "${1:-}" == "--uninstall" ]]; then
 fi
 
 mkdir -p "$unit_dir"
+# Drop the enablement links of whatever is installed now: `enable` only adds
+# links for the [Install] section it reads, so units from before the move
+# off default.target would otherwise stay wanted by both targets.
+systemctl --user disable "${units[@]/%/.service}" 2>/dev/null || true
 for u in "${units[@]}"; do
     case "$u" in
         micachy-lightd)   desc="Micachy ARGB lighting daemon" ;;
@@ -37,8 +54,9 @@ for u in "${units[@]}"; do
 [Unit]
 Description=$desc
 Documentation=file://$repo/README.md
-StartLimitIntervalSec=300
-StartLimitBurst=20
+After=graphical-session.target
+PartOf=graphical-session.target
+StartLimitIntervalSec=0
 
 [Service]
 Type=simple
@@ -47,7 +65,7 @@ Restart=on-failure
 RestartSec=10
 
 [Install]
-WantedBy=default.target
+WantedBy=graphical-session.target
 UNIT
 done
 

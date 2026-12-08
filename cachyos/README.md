@@ -21,11 +21,13 @@ sudo udevadm trigger --action=add --subsystem-match=hidraw
 ### Optional: join the `input` group
 
 The `uaccess` tag grants the nodes to whoever holds the active login session,
-and logind applies that grant a few seconds *after* `systemd --user` has
-already started the daemons. So at every login both services fail once or
-twice with "permission denied" and only stick when `Restart=on-failure`
-retries them — about 20 seconds of dark lights and two misleading "install
-the udev rule" lines in the journal.
+and only while that session lasts. The units therefore belong to
+`graphical-session.target` rather than `default.target` — with lingering on,
+the latter is reached at boot, long before the grant exists — and retry
+without a start limit. Even so, logind can apply the grant a moment after
+the session starts, so a service may fail once with "permission denied" and
+only stick when `Restart=on-failure` retries it ten seconds later, leaving a
+misleading "install the udev rule" line in the journal.
 
 The rule also sets `GROUP="input"`, which is in force from the moment the
 node appears, so group membership closes the race:
@@ -47,7 +49,7 @@ the retry gets there on its own.
 ## 3. Daemons as user services
 
 ```bash
-cachyos/install-units               # lightd + displayd, enabled at login
+cachyos/install-units               # lightd + displayd, started with the session
 cachyos/install-units --no-display  # lighting only
 cachyos/install-units --uninstall
 ```

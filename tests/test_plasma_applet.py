@@ -83,3 +83,19 @@ def test_the_applet_does_not_supervise_the_daemons() -> None:
     spawned micachy-lightd would race systemd for the pidfile."""
     assert "/micachy-lightd" not in MAIN
     assert "lightCommand" not in MAIN
+
+
+def test_the_units_wait_for_the_session_and_never_give_up() -> None:
+    """The udev rule grants the hidraw nodes by `uaccess`, an ACL that exists
+    only while the seat session is active. Units wanted by default.target
+    start at boot under lingering, hours before that; with a start limit
+    they exhaust it against root-only nodes and stay dead through the login
+    that would have fixed them, and the applet reports a missing rule on a
+    machine that has it."""
+    units = (REPO / "cachyos" / "install-units").read_text()
+    template = units[units.index("<<UNIT"):units.index("\nUNIT\n")]
+    assert "WantedBy=graphical-session.target" in template
+    assert "PartOf=graphical-session.target" in template
+    assert "default.target" not in template
+    assert "StartLimitIntervalSec=0" in template
+    assert "StartLimitBurst" not in template
