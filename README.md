@@ -89,14 +89,14 @@ a bug report.
 **3. Daemons and applet.**
 
 ```bash
-cachyos/install-units     # lighting and cooler display, as systemd user services
+cachyos/install-units     # lighting, as a systemd user service; the display starts off
 cachyos/install-applet    # the panel applet
 ```
 
 Then right-click the panel → Add or Manage Widgets → Micachy. Both scripts
 take `--uninstall`, and [`cachyos/README.md`](cachyos/README.md) has the
-details: logs, the lighting-only variant, and why the daemons take a few
-seconds to appear after login.
+details: logs, lighting the cooler display at login too, and why the daemons
+take a few seconds to appear after login.
 
 **4. Fan speed** (optional) needs one kernel module loaded; see
 [Fan RPM](#fan-rpm) below.

@@ -25,7 +25,13 @@
 # fatal exit (cable out, rule not yet installed) is one that waiting fixes;
 # a retry every ten seconds costs nothing, giving up costs the lights.
 #
-# Usage: cachyos/install-units [--uninstall] [--no-display]
+# Only the lighting daemon is enabled. The cooler display starts every session
+# dark: its unit is installed but not enabled, and the applet's switch (or
+# `micachy-ctl display on`) lights it for that session. `--display` opts back
+# in to lighting it at login. `--no-display`, from when that was the default,
+# is still accepted and now changes nothing.
+#
+# Usage: cachyos/install-units [--uninstall] [--display]
 set -euo pipefail
 
 repo="$(cd "$(dirname "$(realpath "$0")")/.." && pwd)"
@@ -71,7 +77,7 @@ done
 
 systemctl --user daemon-reload
 systemctl --user enable --now micachy-lightd.service
-if [[ "${1:-}" != "--no-display" ]]; then
+if [[ "${1:-}" == "--display" ]]; then
     systemctl --user enable --now micachy-displayd.service
 fi
 systemctl --user --no-pager status "${units[@]/%/.service}" | grep -E '●|Active:' || true

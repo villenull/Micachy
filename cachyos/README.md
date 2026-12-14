@@ -49,10 +49,15 @@ the retry gets there on its own.
 ## 3. Daemons as user services
 
 ```bash
-cachyos/install-units               # lightd + displayd, started with the session
-cachyos/install-units --no-display  # lighting only
+cachyos/install-units               # lighting starts with the session
+cachyos/install-units --display     # lighting and cooler display both do
 cachyos/install-units --uninstall
 ```
+
+The cooler display is off after every login unless you pass `--display`; turn
+it on for the session from the applet or with `micachy-ctl display on`.
+Re-running the script applies the choice from the next login and does not stop
+a display that is already on.
 
 Logs: `journalctl --user -u micachy-lightd -f`.
 

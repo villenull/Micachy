@@ -8,10 +8,14 @@ silent: the applet would still load, still draw, and be wrong.
 from __future__ import annotations
 
 import json
+import os
 import re
+import subprocess
 import sys
 import tomllib
 from pathlib import Path
+
+import pytest
 
 REPO = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(REPO / "src"))
@@ -99,3 +103,27 @@ def test_the_units_wait_for_the_session_and_never_give_up() -> None:
     assert "default.target" not in template
     assert "StartLimitIntervalSec=0" in template
     assert "StartLimitBurst" not in template
+
+
+@pytest.mark.parametrize("args, display_enabled", [
+    ([], False), (["--no-display"], False), (["--display"], True)])
+def test_the_display_starts_off_unless_asked_for(
+        tmp_path, args: list[str], display_enabled: bool) -> None:
+    """Every login starts with the cooler display dark. The script also has to
+    undo an older install that enabled it, so its enablement is dropped in
+    all cases and only `--display` puts it back."""
+    log = tmp_path / "calls"
+    fake = tmp_path / "bin" / "systemctl"
+    fake.parent.mkdir()
+    fake.write_text(f'#!/bin/sh\necho "$*" >> "{log}"\n')
+    fake.chmod(0o755)
+    subprocess.run(
+        [REPO / "cachyos" / "install-units", *args], check=True,
+        env={**os.environ, "PATH": f"{fake.parent}:{os.environ['PATH']}",
+             "XDG_CONFIG_HOME": str(tmp_path / "config")})
+    calls = log.read_text().splitlines()
+    disables = [c for c in calls if " disable " in c]
+    enables = [c for c in calls if " enable " in c]
+    assert any("micachy-displayd" in c for c in disables)
+    assert any("micachy-lightd" in c for c in enables)
+    assert any("micachy-displayd" in c for c in enables) is display_enabled
